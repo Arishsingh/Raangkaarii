@@ -58,6 +58,13 @@ const nextConfig: NextConfig = {
      * Sized just above the largest upload the admin panel accepts.
      */
     proxyClientMaxBodySize: "26mb",
+    /**
+     * Keep `next build` inside a 512 MB host (Render Starter). Without a cap
+     * Next sizes its page-generation pool from the machine's visible cores
+     * (42 on Render), and that many workers exhausts the memory.
+     */
+    cpus: 2,
+    webpackMemoryOptimizations: true,
   },
 
   devIndicators: {
