@@ -3,10 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { quickEditProduct, removeProduct } from "@/app/admin/actions";
+import { MediaUpload } from "@/components/admin/media-upload";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,13 +32,21 @@ export function QuickEdit({
   product,
   className,
 }: {
-  product: Pick<Product, "id" | "name" | "price" | "compareAt" | "blurb" | "sizes" | "inStock">;
+  product: Pick<
+    Product,
+    "id" | "name" | "price" | "compareAt" | "blurb" | "sizes" | "inStock" | "image" | "images"
+  >;
   className?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, startTransition] = React.useTransition();
   const [sizes, setSizes] = React.useState<string[]>(product.sizes);
+  const startingImages = React.useCallback(
+    () => (product.images?.length ? product.images : product.image ? [product.image] : []),
+    [product.images, product.image],
+  );
+  const [images, setImages] = React.useState<string[]>(startingImages);
   const priceRef = React.useRef<HTMLInputElement>(null);
   const [price, setPrice] = React.useState(product.price > 0 ? String(product.price) : "");
   const [was, setWas] = React.useState(product.compareAt ? String(product.compareAt) : "");
@@ -84,6 +93,7 @@ export function QuickEdit({
         blurb: String(data.get("blurb") ?? ""),
         sizes,
         inStock: data.get("inStock") === "on",
+        images,
       });
       if (!result.ok) {
         toast.error(result.message);
@@ -105,6 +115,7 @@ export function QuickEdit({
           event.stopPropagation();
           // Reopening shows what is saved now, not what was half-typed last time.
           setSizes(product.sizes);
+          setImages(startingImages());
           setPrice(product.price > 0 ? String(product.price) : "");
           setWas(product.compareAt ? String(product.compareAt) : "");
           setShowWas(Boolean(product.compareAt));
@@ -255,6 +266,52 @@ export function QuickEdit({
                   );
                 })}
               </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Photos <span className="normal-case tracking-normal">— the first one is the main photo</span>
+              </span>
+              {images.length > 0 ? (
+                <ul className="grid grid-cols-4 gap-2">
+                  {images.map((src, index) => (
+                    <li key={`${src}-${index}`} className="relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={src}
+                        alt=""
+                        className="aspect-[4/5] w-full rounded-md border object-cover"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Remove this photo"
+                        onClick={() => setImages((current) => current.filter((_, at) => at !== index))}
+                        className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-black"
+                      >
+                        <X className="size-3" />
+                      </button>
+                      {index === 0 ? (
+                        <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                          Main
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setImages((current) => [src, ...current.filter((_, at) => at !== index)])
+                          }
+                          className="absolute bottom-1 left-1 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-medium text-black transition hover:bg-white"
+                        >
+                          Make main
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-muted-foreground">No photos yet.</p>
+              )}
+              <MediaUpload kind="image" onUploaded={(url) => setImages((current) => [...current, url])} />
             </div>
 
             <label className="flex items-center gap-2 text-sm">

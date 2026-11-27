@@ -253,6 +253,8 @@ export type QuickEditInput = {
   blurb: string;
   sizes: string[];
   inStock: boolean;
+  /** The full, ordered set of stills. First is the main photo. Omitted = unchanged. */
+  images?: string[];
 };
 
 /**
@@ -287,15 +289,60 @@ export async function quickEditProduct(input: QuickEditInput): Promise<ActionSta
     return { ok: false, message: "The was-price must be higher than the selling price." };
   }
 
-  const existing = await getAdminProduct(id);
+  let existing = await getAdminProduct(id);
+  // A built-in piece lives in code, so it has no row yet. Copy it into the
+  // database on its first edit and retire the built-in copy, so the shop shows
+  // one version of it — the edited one.
+  const builtIn = existing ? null : getBuiltInProduct(id);
+  if (!existing && builtIn) {
+    existing = {
+      id: builtIn.id,
+      name: builtIn.name,
+      blurb: builtIn.blurb,
+      price: builtIn.price,
+      compareAt: builtIn.compareAt ?? null,
+      image: builtIn.image,
+      video: builtIn.video ?? "",
+      images: builtIn.images?.length ? builtIn.images : [builtIn.image],
+      videos: builtIn.videos ?? [],
+      alt: builtIn.alt,
+      category: builtIn.category,
+      collections: [],
+      fabric: builtIn.fabric,
+      colour: builtIn.colour,
+      occasion: builtIn.occasion,
+      style: "Separates",
+      print: "Plain",
+      sizes: builtIn.sizes,
+      badges: [],
+      rating: 4.6,
+      inStock: builtIn.inStock,
+      createdAt: "",
+    };
+  }
   if (!existing) {
     return { ok: false, message: "Could not load this piece. Please try again." };
+  }
+
+  // Photos: the list the admin arranged, or what the piece already had.
+  const images = Array.isArray(input?.images)
+    ? input.images.map((entry) => String(entry).trim()).filter(Boolean).slice(0, 20)
+    : existing.images.length > 0
+      ? existing.images
+      : existing.image
+        ? [existing.image]
+        : [];
+  const image = images[0] ?? "";
+  if (!image && !existing.video) {
+    return { ok: false, message: "Keep at least one photo on the piece." };
   }
 
   try {
     // The upsert writes only the editable columns; createdAt rides along unused.
     await upsertAdminProduct({
       ...existing,
+      image,
+      images,
       name,
       price,
       compareAt,
@@ -305,6 +352,7 @@ export async function quickEditProduct(input: QuickEditInput): Promise<ActionSta
       // A placeholder alt ("Rangkaarii piece 12") follows the real name.
       alt: /^Rangkaarii piece \d+$/.test(existing.alt) || !existing.alt ? name : existing.alt,
     });
+    if (builtIn) await hideBuiltIn(id);
     revalidateStorefront(existing.collections);
     revalidatePath(`/dashboard/product/${id}`);
   } catch (caught) {

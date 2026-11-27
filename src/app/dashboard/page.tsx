@@ -11,7 +11,6 @@ import { HappyCustomers } from "@/components/showcase/happy-customers";
 import { MostLoved } from "@/components/showcase/most-loved";
 import { MostViral } from "@/components/showcase/most-viral";
 import { getShopCatalog } from "@/lib/catalog";
-import { listAdminProducts } from "@/lib/catalog-store";
 import { getShowcase } from "@/lib/showcase";
 import { isAdmin } from "@/lib/admin";
 import { firstNameOf } from "@/lib/session-user";
@@ -27,8 +26,9 @@ export default async function DashboardPage() {
     getShowcase(),
   ]);
 
-  // Only pieces added through the panel have a row to edit; built-ins live in code.
-  const editableIds = admin ? (await listAdminProducts()).map((entry) => entry.id) : [];
+  // The admin can edit every piece. A built-in one is copied into the database
+  // the first time it is saved (see quickEditProduct).
+  const editableIds = admin ? products.map((product) => product.id) : [];
 
   return (
     <WishlistProvider>
