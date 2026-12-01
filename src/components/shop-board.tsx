@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { QuickEdit } from "@/components/admin/quick-edit";
 import { ProductMedia } from "@/components/product-media";
 import { ShopFilters } from "@/components/shop-filters";
+import { SizeChartTile } from "@/components/size-chart-tile";
 import { useAddToCart } from "@/components/use-add-to-cart";
 import { useWishlist } from "@/components/wishlist-provider";
 import {
@@ -282,6 +283,8 @@ export function ShopBoard({
           </p>
         ) : (
           <div className="grid auto-rows-fr gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {/* Pinned first, whatever the filters; not in the loved view. */}
+            {lovedView ? null : <SizeChartTile />}
             {visible.map((product, index) => {
               const saved = loved.includes(product.id);
               return (
