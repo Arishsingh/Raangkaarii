@@ -50,6 +50,23 @@ function shopCategory(entry: AdminProduct) {
   return collectionHeadings().find((h) => h.slug === first)?.title ?? "More from us";
 }
 
+/**
+ * Bulk-imported pieces are named just their number ("12") until the admin
+ * gives them a real name. A named piece is finished, so it leads the list.
+ */
+export function hasRealName(name: string) {
+  const trimmed = name.trim();
+  return trimmed !== "" && !/^\d+$/.test(trimmed);
+}
+
+/** Named pieces first, the rest after; each group keeps its existing order. */
+export function namedFirst<T extends { name: string }>(list: T[]): T[] {
+  return [
+    ...list.filter((entry) => hasRealName(entry.name)),
+    ...list.filter((entry) => !hasRealName(entry.name)),
+  ];
+}
+
 /** Admin record → the shape the signed-in dashboard shop renders. */
 function toShopProduct(entry: AdminProduct): ShopProduct {
   return {
@@ -105,7 +122,7 @@ export async function getShopCatalog() {
     listAdminProducts(),
     listVisibleBuiltIns(),
   ]);
-  const products = [...added.map(toShopProduct), ...visibleBuiltIns];
+  const products = [...namedFirst(added).map(toShopProduct), ...visibleBuiltIns];
   return {
     products,
     filterGroups: buildFilterGroups(products),
@@ -144,9 +161,9 @@ export async function getShopProduct(id: string): Promise<ShopProduct | null> {
 /** Admin products filed under one collection heading. */
 export async function getCollectionExtras(slug: string): Promise<CollectionProduct[]> {
   const added = await listAdminProducts();
-  return added
-    .filter((entry) => entry.collections.includes(slug))
-    .map(toCollectionProduct);
+  return namedFirst(added.filter((entry) => entry.collections.includes(slug))).map(
+    toCollectionProduct,
+  );
 }
 
 export type CatalogCounts = {
