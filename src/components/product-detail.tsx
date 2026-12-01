@@ -6,6 +6,7 @@ import { ArrowLeft, Heart, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ProductGallery } from "@/components/product-gallery";
+import { SizeGuide } from "@/components/size-guide";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -195,7 +196,10 @@ export function ProductDetail({
           </dl>
 
           <div className="mt-7">
-            <p className="text-sm font-medium">Size</p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-medium">Size</p>
+              <SizeGuide selected={size} />
+            </div>
             <div className="mt-2 flex flex-wrap gap-2">
               {product.sizes.map((option) => (
                 <button
