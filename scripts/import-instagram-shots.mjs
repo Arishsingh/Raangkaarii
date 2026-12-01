@@ -64,19 +64,19 @@ async function databaseUrl() {
 }
 
 async function encode(from, to) {
-  const crop =
-    cropTop || cropBottom
-      ? ["-gravity", "North", "-chop", `0x${cropTop}`, "-gravity", "South", "-chop", `0x${cropBottom}`, "+repage"]
-      : [];
-  await run("magick", [
-    from,
-    "-auto-orient",
-    ...crop,
-    "-resize", "1200x>",
-    "-strip",
-    "-quality", "82",
-    to,
-  ]);
+  // sharp ships with Next, so no ImageMagick install is needed.
+  const { default: sharp } = await import("sharp");
+  let image = sharp(from).rotate();
+  if (cropTop || cropBottom) {
+    const { width, height } = await sharp(from).rotate().metadata();
+    image = sharp(await image.toBuffer()).extract({
+      left: 0,
+      top: cropTop,
+      width,
+      height: height - cropTop - cropBottom,
+    });
+  }
+  await image.resize({ width: 1200, withoutEnlargement: true }).webp({ quality: 82 }).toFile(to);
 }
 
 const files = (await readdir(source))
