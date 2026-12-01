@@ -145,9 +145,12 @@ export function ProductDetail({
         />
 
         <div>
-          <p className="text-xs font-medium tracking-[0.18em] text-foreground/50">
-            {product.category.toUpperCase()}
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-medium tracking-[0.18em] text-foreground/50">
+              {product.category.toUpperCase()}
+            </p>
+            <SizeGuide selected={size} />
+          </div>
           <h1 className="mt-2 font-serif text-3xl leading-tight sm:text-4xl">
             {product.name}
           </h1>
@@ -196,10 +199,7 @@ export function ProductDetail({
           </dl>
 
           <div className="mt-7">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-medium">Size</p>
-              <SizeGuide selected={size} />
-            </div>
+            <p className="text-sm font-medium">Size</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {product.sizes.map((option) => (
                 <button
