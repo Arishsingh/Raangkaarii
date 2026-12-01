@@ -172,7 +172,15 @@ const FRESH_MS = 30_000;
 const fresh = new Map<string, { value: unknown; at: number }>();
 const refreshing = new Set<string>();
 
+/**
+ * Bumped on every invalidation. A read that began before an admin write may
+ * finish after it; without this it would store the pre-write rows and the edit
+ * would look unsaved until the copy expired.
+ */
+let generation = 0;
+
 export function invalidateReads() {
+  generation += 1;
   fresh.clear();
 }
 
@@ -187,23 +195,32 @@ export async function readWithFallback<T>(
   label: string,
 ): Promise<T> {
   const run = async (): Promise<T> => {
+    const startedAt = generation;
     try {
       const value = await read();
-      fresh.set(key, { value, at: Date.now() });
-      void saveLastGood(key, value);
+      // An admin write landed while this was reading: the value is already
+      // stale, so hand it to this caller but never cache it.
+      if (startedAt === generation) {
+        fresh.set(key, { value, at: Date.now() });
+        void saveLastGood(key, value);
+      }
       return value;
     } catch (error) {
       const saved = await loadLastGood<T>(key);
       if (saved !== undefined) {
         // Serve the fallback for a few seconds before retrying, so a dead
         // database costs one failed attempt per window, not one per request.
-        fresh.set(key, { value: saved, at: Date.now() - FRESH_MS + 10_000 });
+        if (startedAt === generation) {
+          fresh.set(key, { value: saved, at: Date.now() - FRESH_MS + 10_000 });
+        }
         console.warn(`${label}: database unreachable, showing the last copy that loaded.`);
         return saved;
       }
       // Nothing saved to fall back on: remember the empty answer briefly so a
       // page's many reads do not each pay for a failed round trip.
-      fresh.set(key, { value: empty, at: Date.now() - FRESH_MS + 10_000 });
+      if (startedAt === generation) {
+        fresh.set(key, { value: empty, at: Date.now() - FRESH_MS + 10_000 });
+      }
       if (isQuotaError(error)) {
         // Expected while the plan is over its limit; the admin panel explains
         // it. A warning keeps it out of the browser's error overlay.

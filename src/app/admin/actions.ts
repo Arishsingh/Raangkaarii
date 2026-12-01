@@ -81,7 +81,10 @@ export async function saveProduct(
   if (price === null || price <= 0) {
     return { ok: false, message: "Enter a price greater than zero." };
   }
-  if (!category && collections.length === 0) {
+  // A brand-new piece needs somewhere to show. One that already exists, such as
+  // a bulk-imported piece, is listed under "More from us" until it is filed, so
+  // editing its name or price must not be blocked on picking a heading.
+  if (!editingId && !category && collections.length === 0) {
     return {
       ok: false,
       message: "Pick a category or a heading, so the product has somewhere to show.",
