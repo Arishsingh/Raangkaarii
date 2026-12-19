@@ -63,4 +63,52 @@ describe("admin access", () => {
     authMock.mockResolvedValueOnce({ user: { id: "u1", email: "arishsingh9469@gmail.com" } });
     expect(await getAdminUser()).toBeNull();
   });
+
+  describe("when the accounts database is flaky", () => {
+    const user = { id: "u1", email: "arishsingh9469@gmail.com" };
+
+    beforeEach(() => {
+      verifiedMock.mockReset();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    it("retries once, so a single dropped lookup does not remove admin", async () => {
+      const { getAdminUser } = await import("@/lib/admin");
+      verifiedMock.mockRejectedValueOnce(new Error("connection reset")).mockResolvedValueOnce(true);
+      authMock.mockResolvedValueOnce({ user });
+      expect(await getAdminUser()).toEqual(user);
+      expect(verifiedMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("still refuses when the lookup keeps failing", async () => {
+      const { getAdminUser } = await import("@/lib/admin");
+      verifiedMock.mockRejectedValue(new Error("bad auth"));
+      authMock.mockResolvedValueOnce({ user });
+      expect(await getAdminUser()).toBeNull();
+    });
+
+    it("remembers a proven address, so an outage a minute later keeps admin on", async () => {
+      const { getAdminUser } = await import("@/lib/admin");
+      verifiedMock.mockResolvedValueOnce(true);
+      authMock.mockResolvedValue({ user });
+      expect(await getAdminUser()).toEqual(user);
+      verifiedMock.mockRejectedValue(new Error("down"));
+      expect(await getAdminUser()).toEqual(user);
+    });
+
+    it("never lets the cache admit someone who is not on the admin list", async () => {
+      const { getAdminUser } = await import("@/lib/admin");
+      verifiedMock.mockResolvedValue(true);
+      authMock.mockResolvedValue({ user: { id: "u2", email: "customer@gmail.com" } });
+      expect(await getAdminUser()).toBeNull();
+    });
+
+    it("does not remember an address that was found unverified", async () => {
+      const { getAdminUser } = await import("@/lib/admin");
+      authMock.mockResolvedValue({ user });
+      verifiedMock.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      expect(await getAdminUser()).toBeNull();
+      expect(await getAdminUser()).toEqual(user);
+    });
+  });
 });

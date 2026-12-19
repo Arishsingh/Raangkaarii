@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { authConfig } from "@/auth.config";
 import { loginRedirectFor } from "@/lib/auth-redirect";
+import { SITE_PAUSED, pausedResponse } from "@/lib/site-paused";
 
 /**
  * Route protection, done from the session cookie alone — this instance is
@@ -16,6 +17,9 @@ import { loginRedirectFor } from "@/lib/auth-redirect";
 const { auth } = NextAuth(authConfig);
 
 export default auth((request) => {
+  // Site-wide pause: every page and API route gets the "Deployment paused" page.
+  if (SITE_PAUSED) return pausedResponse();
+
   const { pathname, search } = request.nextUrl;
   const target = loginRedirectFor(pathname, search, Boolean(request.auth));
   if (!target) return NextResponse.next();
