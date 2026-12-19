@@ -1,11 +1,12 @@
 /**
- * Site-wide pause switch. While true, the proxy answers every page and API
- * request with a 503 "Deployment paused" page and nothing else is served.
+ * Site-wide pause switch, off by default. While on, the proxy answers every
+ * page and API request with a 503 "Deployment paused" page and nothing else
+ * is served.
  *
- * Flip to `false` (or set SITE_PAUSED=false in the host's environment) and
- * redeploy to bring the site back.
+ * Set SITE_PAUSED=true in the host's environment and redeploy to pause the
+ * site; remove it (or set it to anything else) to open it again.
  */
-export const SITE_PAUSED = process.env.SITE_PAUSED !== "false";
+export const SITE_PAUSED = process.env.SITE_PAUSED === "true";
 
 const PAUSED_HTML = `<!DOCTYPE html>
 <html lang="en">
